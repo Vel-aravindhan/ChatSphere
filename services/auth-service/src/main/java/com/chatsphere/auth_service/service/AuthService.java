@@ -128,7 +128,7 @@ public class AuthService {
                 );
 
         String accessToken =
-                jwtService.generateAccessToken(user.getUsername());
+                jwtService.generateAccessToken(user.getUsername(), user.getId());
 
         String refreshToken =
                 refreshTokenService.generateRefreshToken(user);
@@ -152,7 +152,7 @@ public class AuthService {
         refreshTokenService.revokeRefreshToken(existingToken);
 
         String newAccessToken =
-                jwtService.generateAccessToken(user.getUsername());
+                jwtService.generateAccessToken(user.getUsername(), user.getId());
 
         String newRefreshToken =
                 refreshTokenService.generateRefreshToken(user);

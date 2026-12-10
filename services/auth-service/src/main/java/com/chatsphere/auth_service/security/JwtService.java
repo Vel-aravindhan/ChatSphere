@@ -1,4 +1,3 @@
-
 package com.chatsphere.auth_service.security;
 
 import io.jsonwebtoken.Claims;
@@ -27,7 +26,7 @@ public class JwtService {
         this.accessTokenExpiration = accessTokenExpiration;
     }
 
-    public String generateAccessToken(String username) {
+    public String generateAccessToken(String username, Long userId) {
 
         Date now = new Date();
         Date expiration = new Date(
@@ -36,6 +35,7 @@ public class JwtService {
 
         return Jwts.builder()
                 .subject(username)
+                .claim("userId", userId)
                 .issuedAt(now)
                 .expiration(expiration)
                 .signWith(secretKey)
@@ -44,6 +44,11 @@ public class JwtService {
 
     public String extractUsernameFromToken(String token) {
         return extractAllClaims(token).getSubject();
+    }
+
+    public Long extractUserIdFromToken(String token) {
+        Object userId = extractAllClaims(token).get("userId");
+        return userId == null ? null : ((Number) userId).longValue();
     }
 
     public boolean validateAccessToken(String token) {
