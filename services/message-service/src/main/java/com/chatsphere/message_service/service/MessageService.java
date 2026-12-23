@@ -7,6 +7,7 @@ import com.chatsphere.message_service.entity.Message;
 import com.chatsphere.message_service.entity.MessageType;
 import com.chatsphere.message_service.mapper.MessageMapper;
 import com.chatsphere.message_service.repository.MessageRepository;
+import com.chatsphere.message_service.websocket.LiveEventPublisher;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,15 +18,18 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final ChatClient chatClient;
     private final MessageMapper messageMapper;
+    private final LiveEventPublisher liveEventPublisher;
 
     public MessageService(
             MessageRepository messageRepository,
             ChatClient chatClient,
-            MessageMapper messageMapper
+            MessageMapper messageMapper,
+            LiveEventPublisher liveEventPublisher
     ) {
         this.messageRepository = messageRepository;
         this.chatClient = chatClient;
         this.messageMapper = messageMapper;
+        this.liveEventPublisher = liveEventPublisher;
     }
 
     // 1. Send a message to a chat I belong to
@@ -70,7 +74,12 @@ public class MessageService {
             }
         }
 
-        return messageMapper.toResponse(messageRepository.save(message));
+        MessageResponse response =
+                messageMapper.toResponse(messageRepository.save(message));
+
+        liveEventPublisher.publish(response.getChatId(), "MESSAGE_SENT", response);
+
+        return response;
     }
 
     // 2. Edit my own text message
@@ -100,7 +109,12 @@ public class MessageService {
         message.setContent(newContent.trim());
         message.setEdited(true);
 
-        return messageMapper.toResponse(messageRepository.save(message));
+        MessageResponse response =
+                messageMapper.toResponse(messageRepository.save(message));
+
+        liveEventPublisher.publish(response.getChatId(), "MESSAGE_EDITED", response);
+
+        return response;
     }
 
     // 3. Delete my own message (the row stays, its content is hidden)
@@ -120,7 +134,12 @@ public class MessageService {
         message.setDeleted(true);
         message.setContent(null);
 
-        return messageMapper.toResponse(messageRepository.save(message));
+        MessageResponse response =
+                messageMapper.toResponse(messageRepository.save(message));
+
+        liveEventPublisher.publish(response.getChatId(), "MESSAGE_DELETED", response);
+
+        return response;
     }
 
     private Message findMessage(Long messageId) {

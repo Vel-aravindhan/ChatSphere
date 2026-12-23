@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>ChatSphere WebSocket test</title>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        input { padding: 4px; }
+        button { padding: 4px 10px; margin-right: 4px; }
+        pre { background: #111; color: #0f0; padding: 10px; height: 340px; overflow: auto; }
+    </style>
+</head>
+<body>
+<h3>ChatSphere WebSocket test</h3>
+<p>
+    Access token: <input id="token" size="70">
+    Chat id: <input id="chatId" size="4" value="1">
+</p>
+<p>
+    <button onclick="connect()">Connect and subscribe</button>
+    <button onclick="disconnect()">Disconnect</button>
+</p>
+<p>
+    Message: <input id="text" size="40">
+    <button onclick="sendText()">Send</button>
+    <button onclick="typing(true)">Typing...</button>
+    <button onclick="typing(false)">Stop typing</button>
+</p>
+<pre id="log"></pre>
+
+<script>
+    let client = null;
+
+    function log(message) {
+        const box = document.getElementById('log');
+        box.textContent += new Date().toLocaleTimeString() + '  ' + message + '\n';
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function connect() {
+        const token = document.getElementById('token').value.trim();
+        const chatId = document.getElementById('chatId').value.trim();
+
+        client = new StompJs.Client({
+            brokerURL: 'ws://localhost:8084/ws',
+            connectHeaders: { Authorization: 'Bearer ' + token },
+            reconnectDelay: 0,
+            onConnect: () => {
+                log('CONNECTED');
+                client.subscribe('/topic/chat/' + chatId, frame => log('EVENT: ' + frame.body));
+                client.subscribe('/user/queue/errors', frame => log('ERROR: ' + frame.body));
+                log('SUBSCRIBED to chat ' + chatId);
+            },
+            onStompError: frame => log('STOMP ERROR: ' + (frame.headers['message'] || frame.body)),
+            onWebSocketClose: () => log('CLOSED')
+        });
+
+        client.activate();
+    }
+
+    function disconnect() {
+        if (client) { client.deactivate(); }
+    }
+
+    function sendText() {
+        const chatId = Number(document.getElementById('chatId').value);
+        const text = document.getElementById('text').value;
+        client.publish({
+            destination: '/app/chat.send',
+            body: JSON.stringify({ chatId: chatId, type: 'TEXT', content: text })
+        });
+        document.getElementById('text').value = '';
+    }
+
+    function typing(isTyping) {
+        const chatId = Number(document.getElementById('chatId').value);
+        client.publish({
+            destination: '/app/chat.typing',
+            body: JSON.stringify({ chatId: chatId, typing: isTyping })
+        });
+    }
+</script>
+</body>
+</html>

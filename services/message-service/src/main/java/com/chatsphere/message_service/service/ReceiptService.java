@@ -8,6 +8,7 @@ import com.chatsphere.message_service.entity.ReceiptStatus;
 import com.chatsphere.message_service.mapper.MessageMapper;
 import com.chatsphere.message_service.repository.MessageReceiptRepository;
 import com.chatsphere.message_service.repository.MessageRepository;
+import com.chatsphere.message_service.websocket.LiveEventPublisher;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,17 +23,20 @@ public class ReceiptService {
     private final MessageReceiptRepository receiptRepository;
     private final ChatClient chatClient;
     private final MessageMapper messageMapper;
+    private final LiveEventPublisher liveEventPublisher;
 
     public ReceiptService(
             MessageRepository messageRepository,
             MessageReceiptRepository receiptRepository,
             ChatClient chatClient,
-            MessageMapper messageMapper
+            MessageMapper messageMapper,
+            LiveEventPublisher liveEventPublisher
     ) {
         this.messageRepository = messageRepository;
         this.receiptRepository = receiptRepository;
         this.chatClient = chatClient;
         this.messageMapper = messageMapper;
+        this.liveEventPublisher = liveEventPublisher;
     }
 
     // 1. My app received the message
@@ -53,7 +57,14 @@ public class ReceiptService {
             receipt.setDeliveredAt(LocalDateTime.now());
         }
 
-        return messageMapper.toResponse(receiptRepository.save(receipt));
+        ReceiptResponse response =
+                messageMapper.toResponse(receiptRepository.save(receipt));
+
+        liveEventPublisher.publish(
+                message.getChatId(), "MESSAGE_DELIVERED", response
+        );
+
+        return response;
     }
 
     // 2. I opened and read the message
@@ -79,7 +90,14 @@ public class ReceiptService {
             receipt.setReadAt(now);
         }
 
-        return messageMapper.toResponse(receiptRepository.save(receipt));
+        ReceiptResponse response =
+                messageMapper.toResponse(receiptRepository.save(receipt));
+
+        liveEventPublisher.publish(
+                message.getChatId(), "MESSAGE_READ", response
+        );
+
+        return response;
     }
 
     // 3. The sender sees who received and read the message
